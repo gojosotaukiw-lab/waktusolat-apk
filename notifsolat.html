@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Islamic Prayer UI</title>
+
+<style>
+body {
+    margin: 0;
+    font-family: 'Segoe UI', sans-serif;
+    background: radial-gradient(circle at top, #102a54, #06142b);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+}
+
+/* PHONE */
+.phone {
+    width: 330px;
+    height: 680px;
+    border-radius: 30px;
+    padding: 15px;
+    background: #f4f6fa;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+    overflow: hidden;
+}
+
+/* TOP */
+.top-bar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.top-bar input {
+    flex: 1;
+    border-radius: 20px;
+    border: none;
+    padding: 8px;
+    background: #eef2f7;
+}
+
+/* CARD */
+.card {
+    margin-top: 12px;
+    border-radius: 22px;
+    padding: 18px;
+    color: white;
+    background:
+    linear-gradient(rgba(10,25,60,0.7), rgba(10,25,60,0.9)),
+    url('https://d.uguu.se/VHtRBhGi.jpg');
+    background-size: cover;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+}
+
+.card2 {
+    margin-top: 12px;
+    border-radius: 22px;
+    padding: 18px;
+    color: white;
+    background:
+    linear-gradient(rgba(10,25,60,0.7), rgba(10,25,60,0.9)),
+    url('https://h.uguu.se/BMsCXGfg.jpg');
+    background-size: cover;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+}
+
+.title {
+    font-size: 14px;
+    opacity: 0.9;
+}
+
+.time {
+    font-size: 38px;
+    font-weight: bold;
+    margin-top: 10px;
+    letter-spacing: 2px;
+}
+
+.next {
+    margin-top: 5px;
+    font-size: 12px;
+    opacity: 0.8;
+}
+
+/* LIST */
+.row {
+    display: flex;
+    justify-content: space-between;
+    padding: 12px 15px;
+    margin: 8px 0;
+    border-radius: 25px;
+    border: 1px solid rgba(255,255,255,0.4);
+    backdrop-filter: blur(5px);
+    font-size: 14px;
+}
+
+/* HIGHLIGHT NEXT */
+.active {
+    background: rgba(255,255,255,0.15);
+    border: 1px solid #fff;
+}
+</style>
+</head>
+
+<body>
+
+<div class="phone">
+
+<div class="top-bar">
+<div>☰</div>
+<input placeholder="Search...">
+<div>🔔</div>
+</div>
+
+<!-- HEADER -->
+<div class="card">
+<div class="title">Assalamu'alaikum</div>
+<div class="time" id="clock">--:--</div>
+<div class="next" id="next">Mencari lokasi...</div>
+</div>
+
+<!-- SHALAT -->
+<div class="card2">
+<h3>Waktu Shalat</h3>
+
+<div class="row" id="fajrRow"><span>Subuh</span><span id="fajr"></span></div>
+<div class="row" id="dhuhrRow"><span>Zuhur</span><span id="dhuhr"></span></div>
+<div class="row" id="asrRow"><span>Asar</span><span id="asr"></span></div>
+<div class="row" id="maghribRow"><span>Maghrib</span><span id="maghrib"></span></div>
+<div class="row" id="ishaRow"><span>Isya</span><span id="isha"></span></div>
+
+</div>
+
+</div>
+
+<script>
+// JAM REALTIME
+setInterval(()=>{
+    const now = new Date();
+    clock.innerText = now.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+},1000);
+
+// AUDIO
+const adzan = {
+    fajr: new Audio("https://d.uguu.se/gYdoRxbx.mp3"),
+    dhuhr: new Audio("https://h.uguu.se/czMPKifD.mp3"),
+    asr: new Audio("https://n.uguu.se/BHKSpWJQ.mp3"),
+    maghrib: new Audio("https://d.uguu.se/gYdoRxbx.mp3"),
+    isha: new Audio("https://h.uguu.se/czMPKifD.mp3")
+};
+
+let prayerTimes = null;
+
+// AMBIL LOKASI
+navigator.geolocation.getCurrentPosition(async (pos)=>{
+    const lat = pos.coords.latitude;
+    const lng = pos.coords.longitude;
+
+    const res = await fetch(`https://api.aladhan.com/v1/timings?latitude=${lat}&longitude=${lng}&method=2`);
+    const data = await res.json();
+    prayerTimes = data.data.timings;
+
+    fajr.innerText = prayerTimes.Fajr;
+    dhuhr.innerText = prayerTimes.Dhuhr;
+    asr.innerText = prayerTimes.Asr;
+    maghrib.innerText = prayerTimes.Maghrib;
+    isha.innerText = prayerTimes.Isha;
+
+    updateNext();
+
+}, ()=>{
+    next.innerText = "Lokasi ditolak!";
+});
+
+// NEXT PRAYER + HIGHLIGHT
+function updateNext(){
+    const now = new Date();
+    const current = now.getHours()*60 + now.getMinutes();
+
+    const list = [
+        ["fajr","Fajr","Subuh"],
+        ["dhuhr","Dhuhr","Zuhur"],
+        ["asr","Asr","Asar"],
+        ["maghrib","Maghrib","Maghrib"],
+        ["isha","Isha","Isya"]
+    ];
+
+    document.querySelectorAll(".row").forEach(e=>e.classList.remove("active"));
+
+    for(let p of list){
+        let t = prayerTimes[p[1]];
+        let [h,m] = t.split(":");
+        let total = h*60 + (+m);
+
+        if(total > current){
+            next.innerText = `Waktu ${p[2]} ${t}`;
+            document.getElementById(p[0]+"Row").classList.add("active");
+            break;
+        }
+    }
+}
+
+// CEK ADZAN
+setInterval(()=>{
+    if(!prayerTimes) return;
+
+    const now = new Date().toTimeString().slice(0,5);
+
+    if(now === prayerTimes.Fajr) adzan.fajr.play();
+    if(now === prayerTimes.Dhuhr) adzan.dhuhr.play();
+    if(now === prayerTimes.Asr) adzan.asr.play();
+    if(now === prayerTimes.Maghrib) adzan.maghrib.play();
+    if(now === prayerTimes.Isha) adzan.isha.play();
+
+},60000);
+</script>
+
+</body>
+</html>
